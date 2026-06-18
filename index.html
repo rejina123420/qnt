@@ -1,0 +1,548 @@
+<!doctype html><button id="export-pdf">Export as PDF</button>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Quick Note Taker</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      :root {
+        --bg-primary: #f4f4f4;
+        --bg-sidebar: #2b2b2b;
+        --bg-editor: #ffffff;
+        --bg-note-item: #3a3a3a;
+        --bg-note-item-hover: #4a4a4a;
+        --bg-note-item-active: #316357;
+        --text-primary: #000000;
+        --text-sidebar: #ffffff;
+        --text-muted: #999999;
+        --border-color: #cccccc;
+        --button-bg: #316357;
+        --button-hover: #3d7a6b;
+      }
+
+      body.dark-mode {
+        --bg-primary: #1e1e1e;
+        --bg-sidebar: #141414;
+        --bg-editor: #252525;
+        --bg-note-item: #2a2a2a;
+        --bg-note-item-hover: #333333;
+        --bg-note-item-active: #316357;
+        --text-primary: #f0f0f0;
+        --text-sidebar: #dddddd;
+        --text-muted: #777777;
+        --border-color: #444444;
+        --button-bg: #316357;
+        --button-hover: #3d7a6b;
+      }
+
+      body {
+        font-family: system-ui, sans-serif;
+        background: var(--bg-primary);
+        height: 100vh;
+        overflow: hidden;
+      }
+
+      #app {
+        display: flex;
+        height: 100vh;
+      }
+
+      /* ── SIDEBAR ── */
+      #sidebar {
+        width: 230px;
+        min-width: 230px;
+        background: var(--bg-sidebar);
+        color: var(--text-sidebar);
+        display: flex;
+        flex-direction: column;
+        padding: 10px;
+        gap: 8px;
+        position: relative;
+        overflow: hidden;
+      }
+
+      #note-list {
+        flex: 1;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      #note-list::-webkit-scrollbar {
+        width: 4px;
+      }
+      #note-list::-webkit-scrollbar-thumb {
+        background: #555;
+        border-radius: 4px;
+      }
+
+      #search {
+        padding: 7px 10px;
+        border-radius: 6px;
+        border: 1px solid var(--border-color);
+        background: var(--bg-note-item);
+        color: var(--text-sidebar);
+        font-size: 13px;
+        width: 100%;
+        outline: none;
+      }
+
+      #search:focus {
+        border-color: var(--button-bg);
+      }
+
+      #category-filter {
+        padding: 6px;
+        border-radius: 6px;
+        border: 1px solid var(--border-color);
+        background: var(--bg-note-item);
+        color: var(--text-sidebar);
+        font-size: 12px;
+        width: 100%;
+        outline: none;
+        cursor: pointer;
+      }
+
+      /* ── NOTE ITEMS ── */
+      .note-item {
+        background: var(--bg-note-item);
+        border-radius: 6px;
+        padding: 8px;
+        cursor: pointer;
+        transition: background 0.15s;
+      }
+
+      .note-item:hover {
+        background: var(--bg-note-item-hover);
+      }
+
+      .note-item.active {
+        background: var(--bg-note-item-active);
+      }
+      .note-item-actions {
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 2px;
+        margin-bottom: 4px;
+        min-height: 22px;
+      }
+      .note-item-title {
+        font-size: 13px;
+        font-weight: bold;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        color: var(--text-sidebar);
+        clear: both;
+      }
+
+      .note-item-date {
+        font-size: 11px;
+        color: var(--text-muted);
+        margin-top: 3px;
+      }
+
+      .note-item-pin,
+      .note-item-favorite,
+      .note-item-delete {
+        background: transparent;
+        border: none;
+        font-size: 15px;
+        padding: 2px 4px;
+        cursor: pointer;
+        color: #ffffff;
+        line-height: 1;
+        flex-shrink: 0;
+        opacity: 0.6;
+        transition: opacity 0.15s;
+      }
+
+      .note-item-pin:hover,
+      .note-item-favorite:hover,
+      .note-item-delete:hover {
+        background: transparent;
+        opacity: 1;
+      }
+
+      .note-item-delete {
+        color: #ff6b6b;
+      }
+
+      .note-item-delete {
+        color: #ff6b6b;
+      }
+
+      .note-item-delete:hover {
+        background: transparent;
+        color: #ff3b3b;
+      }
+
+      .note-item-pin:hover,
+      .note-item-favorite:hover {
+        background: transparent;
+        color: var(--text-sidebar);
+      }
+
+      .category-badge {
+        display: inline-block;
+        font-size: 10px;
+        padding: 2px 6px;
+        border-radius: 10px;
+        color: white;
+        margin-top: 3px;
+      }
+
+      /* ── SIDEBAR BUTTONS ── */
+      #sidebar button {
+        padding: 7px 10px;
+        font-size: 13px;
+        background: var(--button-bg);
+        color: white;
+        border: none;
+        cursor: pointer;
+        border-radius: 8px;
+        width: 100%;
+        margin-top: 0;
+        transition: background 0.15s;
+        text-align: center;
+      }
+
+      #sidebar button:hover {
+        background: var(--button-hover);
+      }
+      /* FIX: small note action icons should not use full sidebar button style */
+      #sidebar .note-item-actions button {
+        width: auto;
+        min-width: 24px;
+        padding: 2px 5px;
+        margin: 0;
+        background: transparent;
+        border: none;
+        border-radius: 4px;
+        font-size: 15px;
+        line-height: 1;
+        color: white;
+        cursor: pointer;
+        opacity: 0.8;
+      }
+
+      #sidebar .note-item-actions button:hover {
+        background: rgba(255, 255, 255, 0.12);
+        opacity: 1;
+      }
+
+      #sidebar .note-item-actions .note-item-delete {
+        color: #ff6b6b;
+      }
+
+      #sidebar .note-item-actions .note-item-delete:hover {
+        color: #ff3b3b;
+      }
+      #new-note {
+        margin-bottom: 2px;
+      }
+
+      /* ── TRASH PANEL ── */
+      #trash-panel {
+        display: none;
+        flex-direction: column;
+        gap: 6px;
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: var(--bg-sidebar);
+        padding: 10px;
+        z-index: 100;
+        overflow-y: auto;
+      }
+
+      .trash-panel-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 6px;
+      }
+
+      .trash-panel-header strong {
+        font-size: 14px;
+        color: var(--text-sidebar);
+      }
+
+      .trash-panel-actions {
+        display: flex;
+        gap: 6px;
+      }
+
+      #trash-list {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        overflow-y: auto;
+        flex: 1;
+      }
+
+      #trash-empty-msg {
+        font-size: 12px;
+        color: var(--text-muted);
+        padding: 8px 0;
+      }
+
+      #trash-count {
+        background: #f44336;
+        border-radius: 10px;
+        padding: 1px 7px;
+        font-size: 11px;
+        margin-left: 4px;
+      }
+
+      /* ── RECENT DROPDOWN ── */
+      #recent-wrapper {
+        position: relative;
+      }
+
+      #recent-dropdown {
+        display: none;
+        position: absolute;
+        bottom: 110%;
+        left: 0;
+        background: var(--bg-note-item);
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        min-width: 210px;
+        z-index: 999;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+        overflow: hidden;
+      }
+
+      #recent-empty {
+        font-size: 12px;
+        color: var(--text-muted);
+        padding: 10px 14px;
+      }
+
+      /* ── EDITOR ── */
+      #editor {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        padding: 16px 20px;
+        gap: 10px;
+        background: var(--bg-editor);
+        overflow: hidden;
+      }
+
+      #editor h1 {
+        font-size: 20px;
+        color: var(--text-primary);
+        margin-bottom: 0;
+        font-weight: 600;
+      }
+
+      #note-title {
+        font-size: 16px;
+        padding: 8px 10px;
+        border: 1px solid var(--border-color);
+        border-radius: 6px;
+        background: var(--bg-editor);
+        color: var(--text-primary);
+        outline: none;
+        transition: border-color 0.15s;
+      }
+
+      #note-title:focus {
+        border-color: var(--button-bg);
+      }
+
+      #note-category {
+        font-size: 13px;
+        padding: 7px 10px;
+        border: 1px solid var(--border-color);
+        border-radius: 6px;
+        background: var(--bg-editor);
+        color: var(--text-primary);
+        outline: none;
+        transition: border-color 0.15s;
+      }
+
+      #note-category:focus {
+        border-color: var(--button-bg);
+      }
+
+      /* Contenteditable note area */
+      #note {
+        flex: 1;
+        padding: 12px;
+        border: 1px solid var(--border-color);
+        border-radius: 6px;
+        background: var(--bg-editor);
+        color: var(--text-primary);
+        overflow-y: auto;
+        min-height: 200px;
+        font-size: 15px;
+        line-height: 1.6;
+        outline: none;
+        font-family: system-ui, sans-serif;
+        cursor: text;
+      }
+
+      #note:focus {
+        border-color: var(--button-bg);
+      }
+
+      #note::-webkit-scrollbar {
+        width: 5px;
+      }
+      #note::-webkit-scrollbar-thumb {
+        background: var(--border-color);
+        border-radius: 4px;
+      }
+
+      /* ── TOOLBAR ── */
+      .toolbar_menu {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .toolbar_menu button {
+        padding: 7px 12px;
+        font-size: 13px;
+        background: var(--button-bg);
+        color: white;
+        border: none;
+        cursor: pointer;
+        border-radius: 7px;
+        margin-top: 0;
+        transition: background 0.15s;
+        white-space: nowrap;
+      }
+
+      .toolbar_menu button:hover {
+        background: var(--button-hover);
+      }
+
+      /* ── STATUS BAR ── */
+      #save_status {
+        font-size: 12px;
+        color: var(--text-muted);
+      }
+
+      #word-count {
+        font-size: 12px;
+        color: var(--text-muted);
+      }
+
+      #status {
+        font-size: 12px;
+        color: var(--text-muted);
+      }
+    </style>
+  </head>
+
+  <body>
+    <div id="app">
+      <!-- ── SIDEBAR ── -->
+      <div id="sidebar">
+        <button id="new-note">📄 New Note</button>
+        <input type="text" id="search" placeholder="🔍 Search notes..." />
+        <select id="category-filter">
+          <option value="">All Categories</option>
+        </select>
+
+        <div id="note-list"></div>
+
+        <button id="deleteBtn" style="background: #f44336">
+          🗑️ Delete All
+        </button>
+
+        <button id="trash-btn" style="background: #555">
+          🗑️ Trash Bin
+          <span id="trash-count">0</span>
+        </button>
+
+        <!-- Trash panel -->
+        <div id="trash-panel">
+          <div class="trash-panel-header">
+            <strong>🗑️ Trash</strong>
+            <div class="trash-panel-actions">
+              <button
+                id="empty-trash-btn"
+                style="
+                  background: #f44336;
+                  width: auto;
+                  font-size: 11px;
+                  padding: 4px 8px;
+                "
+              >
+                Empty
+              </button>
+              <button
+                id="close-trash-btn"
+                style="
+                  background: #555;
+                  width: auto;
+                  font-size: 11px;
+                  padding: 4px 8px;
+                "
+              >
+                ✕ Close
+              </button>
+            </div>
+          </div>
+          <div id="trash-list">
+            <p id="trash-empty-msg">Trash is empty</p>
+          </div>
+        </div>
+
+        <!-- Recent files dropdown -->
+        <div id="recent-wrapper">
+          <button id="recent-toggle">🕘 Recent ▾</button>
+          <div id="recent-dropdown">
+            <p id="recent-empty">No recent files</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── EDITOR ── -->
+      <div id="editor">
+        <h1>📝 Quick Note Taker</h1>
+        <input type="text" id="note-title" placeholder="Note title..." />
+        <input
+          type="text"
+          id="note-category"
+          placeholder="Category (e.g. Work, Personal)..."
+        />
+
+        <div id="note" contenteditable="true" tabindex="0" spellcheck="true"></div>
+
+        <div class="toolbar_menu">
+          <button id="bold-btn"><b>B</b></button>
+          <button id="italic-btn"><i>I</i></button>
+          <button id="underline-btn"><u>U</u></button>
+          <button id="save">💾 Save</button>
+          <button id="save-as">📁 Save As</button>
+          <button id="open-file">📂 Open File</button>
+          <button id="font-increase">A+</button>
+          <button id="font-decrease">A-</button>
+          <button id="dark-note-toggle">🌙 Dark Mode</button>
+          <button id="archive-view">Archive</button>
+          <button id="export-pdf">Export as PDF</button>
+        </div>
+
+        <p id="save_status"></p>
+        <p id="word-count">Words: 0 | Characters: 0</p>
+        <div id="status"></div>
+      </div>
+    </div>
+    <script src="renderer.js"></script>
+  </body>
+</html>
